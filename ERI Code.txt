@@ -1,0 +1,203 @@
+1 of 24,515
+(no subject)
+Inbox
+
+DeVonte Harvey <devonteharvey85@gmail.com>
+10:52 PM (2 minutes ago)
+to me
+
+from flask import Flask, jsonify, request, render_template_string
+import random
+
+app = Flask(__name__)
+
+# --- In-memory user store ---
+users = {
+    "demo_user": {"points": 50, "collectibles": ["VIP Pass"]},
+    "alice": {"points": 70, "collectibles": ["Golden Ticket"]},
+    "bob": {"points": 40, "collectibles": []},
+}
+
+# --- HTML + JS frontend template ---
+html_template = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pulse ERI Demo</title>
+<style>
+body { font-family: sans-serif; text-align:center; margin:0; padding:0; transition: background-color 0.3s;}
+.logo { animation: pulse 1s infinite; margin-top:20px; }
+@keyframes pulse {0%{transform:scale(1);}50%{transform:scale(1.1);}100%{transform:scale(1);}}
+.tabs { margin:20px 0; }
+.tab-button { padding:10px 15px; margin:5px; cursor:pointer; border:none; border-radius:5px; }
+.tab-button.active { background-color:red; color:white; }
+.main-content { display:flex; flex-wrap:wrap; justify-content:center; }
+.tab-content { flex:1; min-width:200px; margin:10px; }
+.leaderboard { flex:1; min-width:200px; margin:10px; text-align:left; border:1px solid #ccc; padding:10px; border-radius:8px;}
+#collectible-area { position: fixed; top:20px; right:20px; z-index:1000; }
+.collectible { display:inline-block; margin:5px; padding:5px 10px; background: gold; border-radius:8px; animation: pop 0.5s; }
+@keyframes pop { 0%{transform:scale(0);}50%{transform:scale(1.2);}100%{transform:scale(1);} }
+button.event-btn { padding:10px 15px; margin:5px; border-radius:5px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="splash">
+<svg class="logo" width="150" height="150" viewBox="0 0 100 100">
+<circle cx="50" cy="50" r="45" stroke="red" stroke-width="5" fill="none"/>
+<line x1="10" y1="50" x2="90" y2="50" stroke="red" stroke-width="3"/>
+</svg>
+<h1>Welcome to Pulse</h1>
+</div>
+
+<div class="home" style="display:none;">
+<div class="tabs">
+<button class="tab-button active" data-tab="concert">🎵 Concert</button>
+<button class="tab-button" data-tab="sports">🏀 Sports Game</button>
+<button class="tab-button" data-tab="esports">🎮 Esports Match</button>
+<button class="tab-button" data-tab="podcast">🎤 Talk Show / Podcast</button>
+<button class="tab-button" data-tab="dj">🎧 DJ Livestream</button>
+</div>
+
+<div class="main-content">
+<div id="tab-content" class="tab-content"></div>
+<div id="leaderboard" class="leaderboard">
+<h3>Leaderboard</h3>
+<ul id="leaderboard-list"></ul>
+</div>
+</div>
+<div id="collectible-area"></div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function(){
+    const users = {{ users|tojson }};
+    const tabs = document.querySelectorAll('.tab-button');
+
+    function showTab(tab){
+        const content = document.getElementById('tab-content');
+        let buttons = [];
+        if(tab==='concert') buttons=['Song Drop','Guest Appearance','Crowd Cheer'];
+        else if(tab==='sports') buttons=['Dunk','3PT','Buzzer Beater'];
+        else if(tab==='esports') buttons=['Kill','Objective','Special Move'];
+        else if(tab==='podcast') buttons=['Applause','Insightful Quote','Cheer'];
+        else if(tab==='dj') buttons=['Beat Drop','Request Song','Light Show'];
+        content.innerHTML = buttons.map(b=>`<button class="event-btn" onclick="sendEvent('${b}')">${b}</button>`).join(' ');
+    }
+
+    tabs.forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+            tabs.forEach(b=>b.classList.remove('active'));
+            btn.classList.add('active');
+            showTab(btn.dataset.tab);
+        });
+    });
+
+    function updateLeaderboard(){
+        const list = document.getElementById('leaderboard-list');
+        list.innerHTML = Object.entries(users)
+            .sort((a,b)=>b[1].points - a[1].points)
+            .map(([name, info])=>`<li>${name}: ${info.points} pts</li>`).join('');
+    }
+
+    window.sendEvent = function(eventType){
+        let intensity = randomInt(5,12);
+        fetch('/api/event', {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({type:eventType, user_id:'demo_user', intensity:intensity})
+        })
+        .then(res=>res.json())
+        .then(data=>{
+            users['demo_user'] = data;
+
+            // Major moment highlight
+            if(intensity >= 10){
+                document.body.style.backgroundColor = '#fffae6';
+                setTimeout(()=>document.body.style.backgroundColor='',200);
+            }
+
+            if(data.collectibles.length>0){
+                const last = data.collectibles[data.collectibles.length-1];
+                showCollectible(last, intensity >= 10);
+            }
+            updateLeaderboard();
+        });
+    };
+
+    function showCollectible(name, isMajor){
+        const area = document.getElementById('collectible-area');
+        const div = document.createElement('div');
+        div.className='collectible';
+        div.textContent=name;
+        if(isMajor) div.style.background='orange';
+        area.appendChild(div);
+        setTimeout(()=>area.removeChild(div),2000);
+
+        if(isMajor){
+            for(let i=0;i<10;i++){
+                const confetti=document.createElement('div');
+                confetti.textContent='🎉';
+                confetti.style.position='fixed';
+                confetti.style.top=Math.random()*window.innerHeight+'px';
+                confetti.style.left=Math.random()*window.innerWidth+'px';
+                confetti.style.fontSize='20px';
+                document.body.appendChild(confetti);
+                setTimeout(()=>document.body.removeChild(confetti),1000);
+            }
+        }
+    }
+
+    function randomInt(min,max){ return Math.floor(Math.random()*(max-min+1)+min); }
+
+    setTimeout(()=>{
+        document.querySelector('.splash').style.display='none';
+        document.querySelector('.home').style.display='block';
+        showTab('concert');
+        updateLeaderboard();
+    },2000);
+});
+</script>
+</body>
+</html>
+"""
+
+# --- API Endpoints ---
+@app.route("/api/event", methods=["POST"])
+def event():
+    data = request.get_json()
+    user_id = data.get("user_id", "demo_user")
+    intensity = data.get("intensity", 1)
+
+    points_awarded = intensity * 5
+    users.setdefault(user_id, {"points":0,"collectibles":[]})
+    users[user_id]["points"] += points_awarded
+
+    # Random collectible drop
+    if users[user_id]["points"] % 50 == 0:
+        collectible_name = f"Collectible {users[user_id]['points']//50}"
+        users[user_id]["collectibles"].append(collectible_name)
+
+    return jsonify(users[user_id])
+
+@app.route("/api/user")
+def get_user():
+    user_id = request.args.get("user_id", "demo_user")
+    return jsonify(users.get(user_id, {"points":0,"collectibles":[]}))
+
+@app.route("/api/reset", methods=["POST"])
+def reset():
+    users.clear()
+    users.update({
+        "demo_user":{"points":50,"collectibles":["VIP Pass"]},
+        "alice":{"points":70,"collectibles":["Golden Ticket"]},
+        "bob":{"points":40,"collectibles":[]}
+    })
+    return jsonify({"status":"reset complete"})
+
+@app.route("/")
+def index():
+    return render_template_string(html_template, users=users)
+
+if __name__=="__main__":
+    app.run(host="0.0.0.0", port=5000)
